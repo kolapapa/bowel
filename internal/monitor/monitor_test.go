@@ -636,6 +636,14 @@ func TestUnnamed(t *testing.T) {
 	if poll(m, port("p1"), port("p2"), port("p3")) {
 		t.Error("connections through a route group's port counted")
 	}
+	self := func(id string) mihomo.Connection {
+		c := conn(id, "127.0.0.1", false)
+		c.Metadata.InboundName = "bowel-self"
+		return c
+	}
+	if poll(m, self("s1"), self("s2"), self("s3")) {
+		t.Error("connections through Android's self listener counted")
+	}
 	if !poll(m, conn("a5", "127.0.0.1", false)) {
 		t.Error("not unnamed after five from this computer")
 	}

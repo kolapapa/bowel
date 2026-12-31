@@ -13,7 +13,6 @@ package gateway
 import (
 	"encoding/json"
 	"errors"
-	"net"
 	"net/netip"
 	"os"
 	"sync"
@@ -209,17 +208,31 @@ func isLocal(a netip.Addr, locals []netip.Addr) bool {
 	return false
 }
 
-// LocalAddrs are this Mac's addresses, on every interface (TUN's too: the
-// Mac's own connections through TUN come from it).
-func LocalAddrs() []netip.Addr {
-	addrs, _ := net.InterfaceAddrs()
-	out := make([]netip.Addr, 0, len(addrs))
-	for _, ad := range addrs {
-		if n, ok := ad.(*net.IPNet); ok {
-			if a, ok := netip.AddrFromSlice(n.IP); ok {
-				out = append(out, a.Unmap())
-			}
+// androidTunAddr is the IPv4 address Android's VpnService gives tun0
+// (Droidvpn.kt, core.BuildConfig).
+var androidTunAddr = netip.MustParseAddr("198.18.0.1")
+
+// androidLocalAddrs builds Android's local address list from the fixed VPN
+// TUN address and the addresses ConnectivityManager reported. Pure, so
+// desktop tests cover it.
+func androidLocalAddrs(lan string, linkAddrs []string) []netip.Addr {
+	out := make([]netip.Addr, 0, 2+len(linkAddrs))
+	out = append(out, androidTunAddr)
+	add := func(s string) {
+		a, err := netip.ParseAddr(s)
+		if err != nil {
+			return
 		}
+		a = a.Unmap().WithZone("")
+		if !isLocal(a, out) {
+			out = append(out, a)
+		}
+	}
+	if lan != "" {
+		add(lan)
+	}
+	for _, s := range linkAddrs {
+		add(s)
 	}
 	return out
 }

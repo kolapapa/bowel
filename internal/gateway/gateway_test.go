@@ -153,6 +153,40 @@ func TestDevices(t *testing.T) {
 	}
 }
 
+func TestAndroidLocalAddrs(t *testing.T) {
+	// Even with no network or ConnectivityManager result, Android's fixed
+	// VPN TUN address is present so connections from tun0 count as local.
+	got := androidLocalAddrs("", nil)
+	if !isLocal(netip.MustParseAddr("198.18.0.1"), got) || len(got) != 1 {
+		t.Fatalf("androidLocalAddrs empty = %v, want [198.18.0.1]", got)
+	}
+
+	got = androidLocalAddrs("192.168.1.20", []string{
+		"fe80::1%wlan0",
+		"2001:db8::2",
+		"::ffff:192.168.1.20", // duplicate once unmapped
+		"198.18.0.1",          // duplicate of TUN
+		"not-an-ip",
+	})
+	want := []netip.Addr{
+		netip.MustParseAddr("198.18.0.1"),
+		netip.MustParseAddr("192.168.1.20"),
+		netip.MustParseAddr("fe80::1"),
+		netip.MustParseAddr("2001:db8::2"),
+	}
+	if len(got) != len(want) {
+		t.Fatalf("androidLocalAddrs = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("androidLocalAddrs[%d] = %v, want %v", i, got[i], want[i])
+		}
+	}
+	if n := Devices([]string{"198.18.0.1", "192.168.1.20", "fe80::1", "192.168.1.99"}, got); n != 1 {
+		t.Fatalf("Devices with androidLocalAddrs = %d, want 1", n)
+	}
+}
+
 // answersDNS against a resolver of the test's own, on a free port.
 func TestAnswersDNS(t *testing.T) {
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")

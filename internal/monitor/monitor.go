@@ -352,8 +352,8 @@ func (m *Monitor) countNamed(mc mihomo.Connection, mine func(netip.Addr) bool) {
 		return
 	}
 	md := mc.Metadata
-	if strings.HasPrefix(md.InboundName, "bowel-port-") {
-		return // core.ExtraPortListener: the core doesn't look these up
+	if strings.HasPrefix(md.InboundName, "bowel-port-") || md.InboundName == "bowel-self" {
+		return // core.ExtraPortListener / Android selfListener: the core doesn't look these up
 	}
 	src, err := netip.ParseAddr(md.SourceIP)
 	if err != nil {
